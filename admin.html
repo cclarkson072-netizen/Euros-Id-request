@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>EUROS Admin Panel</title>
+<style>
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    font-family:Arial,sans-serif;
+    min-height:100vh;
+    background:#050505;
+    color:white;
+    padding:30px;
+}
+
+body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    background:url("banner.jpg") center/cover no-repeat;
+    filter:blur(8px);
+    transform:scale(1.08);
+    opacity:.55;
+    z-index:-2;
+}
+
+body::after{
+    content:"";
+    position:fixed;
+    inset:0;
+    background:linear-gradient(135deg,rgba(255,215,0,.25),rgba(255,20,147,.25)),rgba(0,0,0,.55);
+    z-index:-1;
+}
+
+.card{
+    max-width:1050px;
+    margin:auto;
+    padding:30px;
+    border-radius:24px;
+    background:rgba(10,10,10,.82);
+    border:2px solid rgba(255,215,0,.55);
+    box-shadow:0 0 40px rgba(255,20,147,.45);
+    backdrop-filter:blur(14px);
+    animation:popIn .7s ease;
+}
+
+h1{
+    text-align:center;
+    background:linear-gradient(90deg,#ffd700,#ff4fb8,#ffd700);
+    -webkit-background-clip:text;
+    color:transparent;
+}
+
+.subtitle{
+    text-align:center;
+    color:#ffd6f2;
+}
+
+input{
+    width:100%;
+    padding:14px;
+    margin-top:12px;
+    border-radius:14px;
+    border:1px solid rgba(255,215,0,.6);
+    background:rgba(255,255,255,.13);
+    color:white;
+    font-size:15px;
+    outline:none;
+}
+
+.passwordWrap{
+    display:flex;
+    gap:10px;
+}
+
+.passwordWrap input{
+    flex:1;
+}
+
+.passwordWrap button{
+    width:110px;
+}
+
+button{
+    padding:12px 16px;
+    margin-top:12px;
+    border:none;
+    border-radius:14px;
+    cursor:pointer;
+    font-weight:bold;
+    transition:.25s;
+}
+
+.loginBtn,.refreshBtn{
+    width:100%;
+    background:linear-gradient(90deg,#ffd700,#ff4fb8);
+    color:black;
+}
+
+button:hover{
+    transform:translateY(-2px) scale(1.02);
+    box-shadow:0 0 20px rgba(255,215,0,.75);
+}
+
+#panel{display:none}
+
+.topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:15px;
+    margin-bottom:20px;
+}
+
+.homeLink{
+    color:#ffd700;
+    text-decoration:none;
+    font-weight:bold;
+}
+
+.request{
+    margin-top:16px;
+    padding:18px;
+    border-radius:18px;
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,215,0,.35);
+    animation:slideUp .35s ease;
+}
+
+.request h3{
+    color:#ffd700;
+}
+
+.request p{
+    color:#f6d6ff;
+}
+
+.actions{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
+.accept{
+    background:#22c55e;
+    color:black;
+}
+
+.reject{
+    background:#ef4444;
+    color:white;
+}
+
+.empty{
+    text-align:center;
+    color:#ffd700;
+    margin-top:25px;
+}
+
+#loginResult{
+    text-align:center;
+    color:#ff6b6b;
+    font-weight:bold;
+}
+
+@keyframes popIn{
+    from{opacity:0;transform:scale(.94) translateY(25px)}
+    to{opacity:1;transform:scale(1) translateY(0)}
+}
+
+@keyframes slideUp{
+    from{opacity:0;transform:translateY(20px)}
+    to{opacity:1;transform:translateY(0)}
+}
+</style>
+</head>
+
+<body>
+
+<div class="card" id="loginBox">
+    <h1>EUROS ADMIN</h1>
+    <p class="subtitle">Owner dashboard login</p>
+
+    <div class="passwordWrap">
+        <input type="password" id="adminPassword" placeholder="Admin Password">
+        <button onclick="togglePassword()">Show</button>
+    </div>
+
+    <button class="loginBtn" onclick="login()">Login</button>
+    <p id="loginResult"></p>
+
+    <p style="text-align:center;margin-top:20px;">
+        <a class="homeLink" href="index.html">← Back Home</a>
+    </p>
+</div>
+
+<div class="card" id="panel">
+    <div class="topbar">
+        <a class="homeLink" href="index.html">← Home</a>
+        <h1>Pending Requests</h1>
+        <button class="refreshBtn" onclick="loadRequests()">Refresh</button>
+    </div>
+
+    <div id="requests"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const ADMIN_PASSWORD = "VFO_Owners67";
+
+const SUPABASE_URL = "https://vwtxqyihnokjtkedmuff.supabase.co";
+const SUPABASE_KEY = "sb_publishable_lu_f_JO08dhLSYHA34m0yQ_JggY1FhC";
+
+const database = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+function togglePassword(){
+    const input = document.getElementById("adminPassword");
+    input.type = input.type === "password" ? "text" : "password";
+}
+
+function login(){
+    const entered = document.getElementById("adminPassword").value;
+
+    if(entered === ADMIN_PASSWORD){
+        document.getElementById("loginBox").style.display="none";
+        document.getElementById("panel").style.display="block";
+        loadRequests();
+    }else{
+        document.getElementById("loginResult").textContent="Incorrect password";
+    }
+}
+
+async function loadRequests(){
+    const container = document.getElementById("requests");
+    container.innerHTML = "<p class='empty'>Loading requests...</p>";
+
+    const { data, error } = await database
+        .from("Sending Requests")
+        .select("*")
+        .eq("status","pending");
+
+    if(error){
+        container.innerHTML = "<p class='empty'>Error loading requests.</p>";
+        return;
+    }
+
+    if(!data || data.length === 0){
+        container.innerHTML = "<p class='empty'>No pending requests 🎉</p>";
+        return;
+    }
+
+    container.innerHTML = "";
+
+    data.forEach(request => {
+        container.innerHTML += `
+        <div class="request">
+            <h3>Player ID: ${request.player_id}</h3>
+            <p><strong>Discord:</strong> ${request.discord_username}</p>
+            <p><strong>Channel:</strong> ${request.channel_link}</p>
+
+            <div class="actions">
+                <button class="accept" onclick="updateStatus('${request.player_id}','accepted')">Accept</button>
+                <button class="reject" onclick="updateStatus('${request.player_id}','rejected')">Reject</button>
+            </div>
+        </div>`;
+    });
+}
+
+async function updateStatus(playerId,status){
+    const { error } = await database
+        .from("Sending Requests")
+        .update({status:status})
+        .eq("player_id",playerId);
+
+    if(!error){
+        loadRequests();
+    }
+}
+</script>
+
+</body>
+</html>
